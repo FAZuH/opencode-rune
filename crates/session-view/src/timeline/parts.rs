@@ -348,8 +348,7 @@ pub fn latest_copy_message<S: TimelineHost>(s: &S, t: &Transcript) -> Option<usi
 /// The footer's items after Copy (`text-part-meta`): the model's name (and a variant other
 /// than default, with no separator), then how long the turn took, from its prompt to its last
 /// finished step (`SessionTurn.duration`), as "1s" or "1m 5s", then its tokens per second
-/// once every step has streamed (`SessionTurn.tokensPerSecond`), as "42.0 tok/s", then its time
-/// to first token, as "850ms ttft" or "1.2s ttft".
+/// once every step has streamed (`SessionTurn.tokensPerSecond`), as "42.0 tok/s".
 /// Relative age without falling back to a date (`relativeAge`, `relative-time.ts:29-45`, `opencode#67995`).
 fn relative_age(at_ms: i64, now_ms: i64) -> String {
     use opencode_i18n::date::{Unit, relative};
@@ -437,22 +436,7 @@ pub(super) fn reply_meta<S: TimelineHost>(s: &S, t: &Transcript, message: usize)
     if let Some(tps) = model::turn::tokens_per_second(&t.messages, last) {
         items.push((opencode_i18n::t!("ui.message.tokensPerSecond", value = opencode_i18n::fraction_digits(tps, 1, 1)), false, None));
     }
-    if let Some(ttft) = model::turn::time_to_first_token(&t.messages, last) {
-        items.push((opencode_i18n::t!("rune.message.ttft", value = ttft_value(ttft)), false, None));
-    }
     items
-}
-
-/// Time to first token, compactly: "850ms" under a second, "1.2s" under a minute, else the
-/// turn's elapsed form.
-fn ttft_value(ms: i64) -> String {
-    if ms < 1000 {
-        format!("{}ms", opencode_i18n::integer(ms))
-    } else if ms < 60_000 {
-        format!("{}s", opencode_i18n::fraction_digits(ms as f64 / 1000.0, 1, 1))
-    } else {
-        crate::turns::elapsed(ms)
-    }
 }
 
 /// The Sources experiment's chip for the turn ending at `index`, when the experiment is on.

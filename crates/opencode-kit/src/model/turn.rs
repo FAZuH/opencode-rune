@@ -12,12 +12,10 @@ use super::{Message, Notice, NoticeKind};
 /// the wait for the first token nor tool time is divided in. Tokens and time are summed before
 /// dividing, so each step weighs by how long it streamed.
 pub fn tokens_per_second(messages: &[Message], index: usize) -> Option<f64> {
-    let end = (index + 1).min(messages.len());
-    let start = input_index(messages, end, legacy(messages)).map_or(0, |i| i + 1);
     let mut steps = 0;
     let mut output = 0;
     let mut total = 0;
-    for m in &messages[start.min(end)..end] {
+    for m in &messages[turn_bounds(messages, index)] {
         let Message::Assistant(a) = m else { continue };
         steps += 1;
         total += (a.streamed? - a.first_token.unwrap_or(a.created)).max(0);
@@ -27,6 +25,28 @@ pub fn tokens_per_second(messages: &[Message], index: usize) -> Option<f64> {
         return None;
     }
     Some(output as f64 / (total as f64 / 1000.0))
+}
+
+/// Time to first token over the steps of the turn up to message `index`: the first step with
+/// `time.firstToken` set, from its start (`time.created`) to that token, in milliseconds.
+///
+/// Steps without `firstToken` (non-streaming, error, aborted before the first token) are skipped.
+pub fn time_to_first_token(messages: &[Message], index: usize) -> Option<i64> {
+    for m in &messages[turn_bounds(messages, index)] {
+        let Message::Assistant(a) = m else { continue };
+        if let Some(first) = a.first_token {
+            return Some((first - a.created).max(0));
+        }
+    }
+    None
+}
+
+/// The messages of the turn ending at message `index`, bounded as `inputIndex`
+/// (`session-turn.ts:69-82`).
+fn turn_bounds(messages: &[Message], index: usize) -> std::ops::Range<usize> {
+    let end = (index + 1).min(messages.len());
+    let start = input_index(messages, end, legacy(messages)).map_or(0, |i| i + 1);
+    start.min(end)..end
 }
 
 /// Whether the session has no idle markers, so a turn starts at its nearest prompt
